@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AgriAI Insight — AI-Powered Crop & Soil Analytics</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+/* ═══════════════ RESET & BASE ═══════════════ */
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: #0c110c;
+  color: #e2e8f0;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+::-webkit-scrollbar { width:6px; }
+::-webkit-scrollbar-track { background:#0c110c; }
+::-webkit-scrollbar-thumb { background:#1e293b; border-radius:3px; }
+
+/* ═══════════════ NAVBAR ═══════════════ */
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(12,17,12,0.88);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(255,255,255,0.07);
+  padding: 14px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.navbar-logo { display:flex; align-items:center; gap:12px; }
+.navbar-logo .logo-box {
+  width:40px; height:40px; border-radius:11px;
+  background: linear-gradient(135deg,#22c55e,#16a34a);
+  display:flex; align-items:center; justify-content:center;
+  font-size:20px;
+}
+.navbar-logo h1 { color:#fff; font-size:19px; font-weight:700; letter-spacing:-0.5px; }
+.navbar-logo p { color:#64748b; font-size:11px; margin-top:1px; }
+
+.navbar-right { display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+.live-badge {
+  display:flex; align-items:center; gap:7px;
+  background: rgba(34,197,94,0.1);
+  border: 1px solid rgba(34,197,94,0.22);
+  padding: 6px 13px; border-radius:20px;
+}
+.live-dot {
+  width:8px; height:8px; border-radius:50%;
+  background:#22c55e; box-shadow:0 0 7px #22c55e;
+  animation: pulse 2s infinite;
+}
+.live-badge span { color:#4ade80; font-size:12px; font-weight:600; }
+.navbar-right .time-text { color:#475569; font-size:12px; }
+
+/* ═══════════════ TAB NAV ═══════════════ */
+.tab-nav {
+  display:flex; gap:8px; padding:22px 28px 0;
+  max-width:1200px; margin:0 auto;
+  flex-wrap: wrap;
+}
+.tab-btn {
+  padding:9px 21px; border-radius:11px; border:1px solid rgba(255,255,255,0.07);
+  background:rgba(255,255,255,0.03); color:#94a3b8;
+  font-size:13px; font-weight:600; cursor:pointer;
+  text-transform:capitalize; letter-spacing:0.4px;
+  transition:all 0.25s; font-family:inherit;
+}
+.tab-btn:hover { border-color:rgba(34,197,94,0.3); color:#cbd5e1; }
+.tab-btn.active {
+  border-color:rgba(34,197,94,0.45);
+  background:rgba(34,197,94,0.13);
+  color:#4ade80;
+  box-shadow:0 2px 12px rgba(34,197,94,0.18);
+}
+
+/* ═══════════════ MAIN CONTENT ═══════════════ */
+.main-content {
+  max-width:1200px; margin:0 auto;
+  padding:22px 28px 40px;
+}
+
+/* ═══════════════ TAB PANELS ═══════════════ */
+.tab-panel { display:none; animation: fadeIn 0.35s ease; }
+.tab-panel.active { display:block; }
+@keyframes fadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+
+/* ═══════════════ STAT CARDS ═══════════════ */
+.stats-grid {
+  display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:22px;
+}
+@media(max-width:900px) { .stats-grid { grid-template-columns:repeat(2,1fr); } }
+@media(max-width:500px) { .stats-grid { grid-template-columns:1fr; } }
+
+.stat-card {
+  background:rgba(255,255,255,0.03);
+  border:1px solid rgba(255,255,255,0.07);
+  border-radius:16px; padding:20px 22px;
+  position:relative; overflow:hidden;
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+.stat-card:hover { border-color:rgba(34,197,94,0.25); box-shadow:0 4px 20px rgba(34,197,94,0.08); }
+.stat-card .glow {
+  position:absolute; top:-22px; right:-22px;
+  width:80px; height:80px; border-radius:50%;
+}
+.stat-card .label {
+  color:#64748b; font-size:11px; text-transform:uppercase;
+  letter-spacing:1.2px; margin-bottom:8px; position:relative;
+}
+.stat-card .value {
+  color:#fff; font-size:28px; font-weight:800;
+  letter-spacing:-1px; position:relative;
+}
+.stat-card .change {
+  font-size:13px; font-weight:600; margin-top:6px; position:relative;
+}
+.stat-card .change .sub { color:#475569; font-size:12px; font-weight:400; margin-left:4px; }
+.stat-card .icon-box {
+  position:absolute; top:18px; right:18px;
+  width:44px; height:44px; border-radius:12px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:22px;
+}
+
+/* ═══════════════ CARDS (generic panel) ═══════════════ */
+.card {
+  background:rgba(255,255,255,0.03);
+  border:1px solid rgba(255,255,255,0.07);
+  border-radius:18px; padding:22px;
+  transition: border-color 0.3s;
+}
+.card:hover { border-color:rgba(255,255,255,0.12); }
+.card-title { color:#fff; font-size:16px; font-weight:700; margin-bottom:3px; }
+.card-sub { color:#64748b; font-size:12px; margin-bottom:14px; }
+
+/* ═══════════════ TWO-COL GRID ═══════════════ */
+.two-col { display:grid; grid-template-columns:1.4fr 1fr; gap:20px; }
+@media(max-width:850px) { .two-col { grid-template-columns:1fr; } }
+.two-col-even { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+@media(max-width:850px) { .two-col-even { grid-template-columns:1fr; } }
+
+/* ═══════════════ CHART WRAPPERS ═══════════════ */
+.chart-wrap { position:relative; width:100%; height:220px; }
+.chart-wrap canvas { max-height:100%; }
+
+/* ═══════════════ AI CHATBOT ═══════════════ */
+.ai-box { display:flex; flex-direction:column; gap:10px; height:100%; min-height:220px; }
+.ai-response {
+  background:rgba(34,197,94,0.08);
+  border:1px solid rgba(34,197,94,0.22);
+  border-radius:12px; padding:14px; flex:1;
+  display:none;
+}
+.ai-response.visible { display:block; }
+.ai-response .ai-label { color:#4ade80; font-size:11px; font-weight:700; margin-bottom:6px; }
+.ai-response .ai-text { color:#cbd5e1; font-size:13px; line-height:1.6; }
+
+.ai-thinking {
+  background:rgba(34,197,94,0.08); border-radius:12px;
+  padding:14px; display:none; align-items:center; gap:10px;
+}
+.ai-thinking.visible { display:flex; }
+.dots { display:flex; gap:5px; }
+.dots span {
+  width:8px; height:8px; border-radius:50%; background:#4ade80;
+  animation:bounce 1.2s ease infinite;
+}
+.dots span:nth-child(2) { animation-delay:0.15s; }
+.dots span:nth-child(3) { animation-delay:0.3s; }
+@keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-5px)} }
+
+.ai-btns { display:flex; flex-direction:column; gap:8px; margin-top:auto; }
+.ai-btn {
+  padding:10px 14px; background:rgba(255,255,255,0.04);
+  border:1px solid rgba(255,255,255,0.1); border-radius:10px;
+  color:#cbd5e1; font-size:13px; cursor:pointer; text-align:left;
+  transition:all 0.2s; font-family:inherit;
+}
+.ai-btn:hover { border-color:rgba(34,197,94,0.4); background:rgba(34,197,94,0.08); }
+
+/* ═══════════════ RECOMMENDATIONS ═══════════════ */
+.reco-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+@media(max-width:600px) { .reco-grid { grid-template-columns:1fr; } }
+.reco-card {
+  background:rgba(255,255,255,0.02);
+  border:1px solid rgba(255,255,255,0.06);
+  border-radius:12px; padding:14px 16px;
+  display:flex; gap:14px; align-items:flex-start;
+  transition: border-color 0.3s;
+}
+.reco-card:hover { border-color:rgba(34,197,94,0.25); }
+.reco-icon {
+  width:38px; height:38px; border-radius:10px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:18px; flex-shrink:0;
+}
+.reco-card .priority-badge {
+  font-size:10px; font-weight:700; text-transform:uppercase;
+  letter-spacing:1px; padding:2px 8px; border-radius:6px;
+  display:inline-block; margin-bottom:4px;
+}
+.reco-card .reco-action { color:#cbd5e1; font-size:13px; font-weight:600; }
+.reco-card .reco-impact { color:#64748b; font-size:12px; margin-top:3px; }
+
+/* ═══════════════ SOIL — REGION CARDS ═══════════════ */
+.region-list { display:flex; flex-direction:column; gap:10px; }
+.region-card {
+  background:rgba(255,255,255,0.02);
+  border:1px solid rgba(255,255,255,0.05);
+  border-radius:12px; padding:14px 16px;
+  transition: border-color 0.3s;
+}
+.region-card:hover { border-color:rgba(59,130,246,0.3); }
+.region-header { display:flex; justify-content:space-between; margin-bottom:10px; }
+.region-header .name { color:#fff; font-size:14px; font-weight:600; }
+.region-header .ph { font-size:12px; font-weight:600; }
+.nutrient-row { display:flex; gap:10px; }
+.nutrient { flex:1; text-align:center; }
+.nutrient .n-val { font-size:16px; font-weight:700; }
+.nutrient .n-label { font-size:10px; color:#64748b; margin-top:1px; }
+
+/* ═══════════════ SOIL FILTER BTNS ═══════════════ */
+.filter-btns { display:flex; gap:8px; margin-bottom:18px; flex-wrap:wrap; }
+.filter-btn {
+  padding:6px 16px; border-radius:8px;
+  border:1px solid rgba(255,255,255,0.08);
+  background:rgba(255,255,255,0.03); color:#94a3b8;
+  font-size:12px; cursor:pointer; font-weight:600;
+  transition:all 0.2s; font-family:inherit;
+}
+.filter-btn:hover { border-color:rgba(59,130,246,0.35); }
+.filter-btn.active { border-color:rgba(59,130,246,0.5); background:rgba(59,130,246,0.12); color:#60a5fa; }
+
+/* ═══════════════ PREDICTION CARDS ═══════════════ */
+.pred-trio { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:18px; }
+@media(max-width:650px) { .pred-trio { grid-template-columns:1fr; } }
+.pred-card {
+  background:rgba(255,255,255,0.03); border-radius:14px; padding:18px;
+  border:1px solid rgba(255,255,255,0.06);
+  transition: border-color 0.3s;
+}
+.pred-card:hover { border-color:rgba(255,255,255,0.15); }
+.pred-card .pred-tag {
+  font-size:10px; text-transform:uppercase; letter-spacing:1.5px; font-weight:700;
+}
+.pred-card .pred-name { color:#fff; font-size:20px; font-weight:800; margin-top:5px; }
+.pred-card .pred-pct { font-size:16px; font-weight:700; margin-left:6px; }
+.pred-card .pred-desc { color:#94a3b8; font-size:12px; margin-top:8px; line-height:1.5; }
+
+/* ═══════════════ ALERTS ═══════════════ */
+.alert-list { display:flex; flex-direction:column; gap:12px; }
+.alert-card {
+  background:rgba(255,255,255,0.03); border-radius:14px;
+  padding:18px 20px; display:flex; gap:16px; align-items:flex-start;
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+.alert-card:hover { box-shadow:0 4px 18px rgba(0,0,0,0.25); }
+.alert-icon {
+  width:42px; height:42px; border-radius:12px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:20px; flex-shrink:0;
+}
+.alert-card .alert-header { display:flex; justify-content:space-between; align-items:center; }
+.alert-card .alert-title { color:#fff; font-size:15px; font-weight:600; }
+.alert-card .alert-time { color:#475569; font-size:11px; }
+.alert-card .alert-desc { color:#94a3b8; font-size:13px; margin-top:5px; line-height:1.5; }
+.alert-actions { margin-top:11px; display:flex; gap:8px; }
+.alert-btn-primary {
+  padding:6px 16px; border:none; border-radius:8px;
+  color:#000; font-size:12px; font-weight:700; cursor:pointer;
+  font-family:inherit; transition: filter 0.2s;
+}
+.alert-btn-primary:hover { filter:brightness(1.15); }
+.alert-btn-secondary {
+  padding:6px 16px; background:rgba(255,255,255,0.06);
+  border:1px solid rgba(255,255,255,0.1); border-radius:8px;
+  color:#94a3b8; font-size:12px; cursor:pointer; font-family:inherit;
+  transition:background 0.2s;
+}
+.alert-btn-secondary:hover { background:rgba(255,255,255,0.1); }
+
+/* ═══════════════ ETHICS BANNER ═══════════════ */
+.ethics-banner {
+  margin-top:26px;
+  background:rgba(59,130,246,0.06);
+  border:1px solid rgba(59,130,246,0.22);
+  border-radius:14px; padding:16px 20px;
+  display:flex; gap:14px; align-items:center;
+}
+.ethics-banner .ethics-icon { font-size:28px; flex-shrink:0; }
+.ethics-banner .ethics-title { color:#60a5fa; font-size:13px; font-weight:700; }
+.ethics-banner .ethics-text { color:#94a3b8; font-size:12px; line-height:1.55; margin-top:3px; }
+
+/* ═══════════════ PULSE ANIMATION ═══════════════ */
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+/* ═══════════════ RESPONSIVE FIXES ═══════════════ */
+@media(max-width:600px) {
+  .navbar { padding:12px 16px; }
+  .tab-nav, .main-content { padding-left:16px; padding-right:16px; }
+  .reco-grid { grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════ NAVBAR ═══════════ -->
+<nav class="navbar">
+  <div class="navbar-logo">
+    <div class="logo-box">🌾</div>
+    <div>
+      <h1>AgriAI Insight</h1>
+      <p>AI-Powered Crop &amp; Soil Analytics</p>
+    </div>
+  </div>
+  <div class="navbar-right">
+    <div class="live-badge">
+      <div class="live-dot"></div>
+      <span>Live — 14 Sensors Active</span>
+    </div>
+    <span class="time-text" id="lastUpdated">Last updated: just now</span>
+  </div>
+</nav>
+
+<!-- ═══════════ TAB NAV ═══════════ -->
+<div class="tab-nav">
+  <button class="tab-btn active" onclick="switchTab('overview')">Overview</button>
+  <button class="tab-btn" onclick="switchTab('soil')">Soil</button>
+  <button class="tab-btn" onclick="switchTab('predictions')">Predictions</button>
+  <button class="tab-btn" onclick="switchTab('alerts')">Alerts</button>
+</div>
+
+<!-- ═══════════ MAIN ═══════════ -->
+<div class="main-content">
+
+  <!-- ──── OVERVIEW TAB ──── -->
+  <div class="tab-panel active" id="panel-overview">
+    <!-- Stat Cards -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="glow" style="background:rgba(34,197,94,0.13);"></div>
+        <div class="icon-box" style="background:rgba(34,197,94,0.15);">🌾</div>
+        <div class="label">Avg Crop Yield</div>
+        <div class="value">78.2t</div>
+        <div class="change" style="color:#4ade80;">↑ 12% <span class="sub">vs last month</span></div>
+      </div>
+      <div class="stat-card">
+        <div class="glow" style="background:rgba(59,130,246,0.13);"></div>
+        <div class="icon-box" style="background:rgba(59,130,246,0.15);">🪴</div>
+        <div class="label">Soil Health</div>
+        <div class="value">71/100</div>
+        <div class="change" style="color:#4ade80;">↑ 5% <span class="sub">vs last month</span></div>
+      </div>
+      <div class="stat-card">
+        <div class="glow" style="background:rgba(245,158,11,0.13);"></div>
+        <div class="icon-box" style="background:rgba(245,158,11,0.15);">🛡️</div>
+        <div class="label">Pest Risk Score</div>
+        <div class="value">38</div>
+        <div class="change" style="color:#f87171;">↓ 8% <span class="sub">vs last month</span></div>
+      </div>
+      <div class="stat-card">
+        <div class="glow" style="background:rgba(139,92,246,0.13);"></div>
+        <div class="icon-box" style="background:rgba(139,92,246,0.15);">💧</div>
+        <div class="label">Water Usage</div>
+        <div class="value">4.2M L</div>
+        <div class="change" style="color:#4ade80;">↓ 15% <span class="sub">vs last month</span></div>
+      </div>
+    </div>
+
+    <!-- Yield Chart + AI -->
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title">Yield Forecast vs Actual</div>
+        <div class="card-sub">ML prediction accuracy: 87% over 6 months</div>
+        <div class="chart-wrap"><canvas id="yieldChart"></canvas></div>
+      </div>
+      <div class="card" style="display:flex; flex-direction:column;">
+        <div class="card-title">🤖 AI Assistant</div>
+        <div class="card-sub">Ask questions about your farm data</div>
+        <div class="ai-box">
+          <div class="ai-response" id="aiResponse">
+            <div class="ai-label">AI RESPONSE</div>
+            <div class="ai-text" id="aiText"></div>
+          </div>
+          <div class="ai-thinking" id="aiThinking">
+            <div class="dots"><span></span><span></span><span></span></div>
+            <span style="color:#64748b;font-size:13px;">Analyzing farm data...</span>
+          </div>
+          <div class="ai-btns">
+            <button class="ai-btn" onclick="askAI('yield')">📊 Predict yield for next month</button>
+            <button class="ai-btn" onclick="askAI('pest')">🐛 Analyze pest risk</button>
+            <button class="ai-btn" onclick="askAI('soil')">🪴 Check soil health</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recommendations -->
+    <div class="card" style="margin-top:20px;">
+      <div class="card-title">🧠 AI Recommendations</div>
+      <div class="card-sub">Actionable insights generated from ML models</div>
+      <div class="reco-grid">
+        <div class="reco-card">
+          <div class="reco-icon" style="background:rgba(239,68,68,0.12);">💧</div>
+          <div>
+            <span class="priority-badge" style="color:#f87171;background:rgba(239,68,68,0.12);">High</span>
+            <div class="reco-action">Increase irrigation in North Zone by 15%</div>
+            <div class="reco-impact">Prevents 8% yield loss</div>
+          </div>
+        </div>
+        <div class="reco-card">
+          <div class="reco-icon" style="background:rgba(245,158,11,0.12);">🌱</div>
+          <div>
+            <span class="priority-badge" style="color:#fbbf24;background:rgba(245,158,11,0.12);">Medium</span>
+            <div class="reco-action">Apply organic compost to South Zone</div>
+            <div class="reco-impact">Boosts soil health score by 12</div>
+          </div>
+        </div>
+        <div class="reco-card">
+          <div class="reco-icon" style="background:rgba(239,68,68,0.12);">🛡️</div>
+          <div>
+            <span class="priority-badge" style="color:#f87171;background:rgba(239,68,68,0.12);">High</span>
+            <div class="reco-action">Deploy pest control in South Zone</div>
+            <div class="reco-impact">Reduces risk score from 78 to 40</div>
+          </div>
+        </div>
+        <div class="reco-card">
+          <div class="reco-icon" style="background:rgba(100,116,139,0.12);">🔄</div>
+          <div>
+            <span class="priority-badge" style="color:#64748b;background:rgba(100,116,139,0.12);">Low</span>
+            <div class="reco-action">Rotate crops in East Zone next season</div>
+            <div class="reco-impact">Improves long-term soil fertility</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ethics -->
+    <div class="ethics-banner">
+      <div class="ethics-icon">⚖️</div>
+      <div>
+        <div class="ethics-title">Ethical AI Design</div>
+        <div class="ethics-text">All predictions include confidence scores and explainability reports. Farmers retain full decision authority. No automated actions without explicit approval. Model bias is monitored quarterly.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ──── SOIL TAB ──── -->
+  <div class="tab-panel" id="panel-soil">
+    <div class="filter-btns" id="soilFilters">
+      <button class="filter-btn active" onclick="filterSoil('All',this)">All</button>
+      <button class="filter-btn" onclick="filterSoil('North Zone',this)">North Zone</button>
+      <button class="filter-btn" onclick="filterSoil('South Zone',this)">South Zone</button>
+      <button class="filter-btn" onclick="filterSoil('East Zone',this)">East Zone</button>
+      <button class="filter-btn" onclick="filterSoil('West Zone',this)">West Zone</button>
+    </div>
+    <div class="two-col-even">
+      <div class="card">
+        <div class="card-title">Soil Health Radar</div>
+        <div class="card-sub">Composite nutrient analysis across zones</div>
+        <div class="chart-wrap" style="height:260px;"><canvas id="soilRadar"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Region Breakdown</div>
+        <div class="card-sub">pH, Nitrogen, and key metrics</div>
+        <div class="region-list" id="regionList"></div>
+      </div>
+    </div>
+    <div class="ethics-banner" style="margin-top:20px;">
+      <div class="ethics-icon">⚖️</div>
+      <div>
+        <div class="ethics-title">Ethical AI Design</div>
+        <div class="ethics-text">All predictions include confidence scores and explainability reports. Farmers retain full decision authority. No automated actions without explicit approval. Model bias is monitored quarterly.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ──── PREDICTIONS TAB ──── -->
+  <div class="tab-panel" id="panel-predictions">
+    <div class="card">
+      <div class="card-title">Crop Yield Comparison</div>
+      <div class="card-sub">Current yield vs AI-calculated optimal yield per crop</div>
+      <div class="chart-wrap" style="height:240px;"><canvas id="cropBar"></canvas></div>
+    </div>
+    <div class="pred-trio">
+      <div class="pred-card" style="border-color:rgba(34,197,94,0.25);">
+        <div class="pred-tag" style="color:#22c55e;">Best Performing</div>
+        <div class="pred-name">Maize <span class="pred-pct" style="color:#22c55e;">97%</span></div>
+        <div class="pred-desc">Yield is 97% of AI optimal. Minimal intervention needed.</div>
+      </div>
+      <div class="pred-card" style="border-color:rgba(245,158,11,0.25);">
+        <div class="pred-tag" style="color:#f59e0b;">Needs Attention</div>
+        <div class="pred-name">Pulses <span class="pred-pct" style="color:#f59e0b;">87%</span></div>
+        <div class="pred-desc">Gap of 10 tonnes. Soil phosphorus boost recommended.</div>
+      </div>
+      <div class="pred-card" style="border-color:rgba(239,68,68,0.25);">
+        <div class="pred-tag" style="color:#ef4444;">Top Risk</div>
+        <div class="pred-name">Rice <span class="pred-pct" style="color:#ef4444;">89%</span></div>
+        <div class="pred-desc">Pest activity in paddy fields detected. Monitor closely.</div>
+      </div>
+    </div>
+    <div class="ethics-banner" style="margin-top:20px;">
+      <div class="ethics-icon">⚖️</div>
+      <div>
+        <div class="ethics-title">Ethical AI Design</div>
+        <div class="ethics-text">All predictions include confidence scores and explainability reports. Farmers retain full decision authority. No automated actions without explicit approval. Model bias is monitored quarterly.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ──── ALERTS TAB ──── -->
+  <div class="tab-panel" id="panel-alerts">
+    <div class="alert-list" id="alertList"></div>
+    <div class="ethics-banner" style="margin-top:20px;">
+      <div class="ethics-icon">⚖️</div>
+      <div>
+        <div class="ethics-title">Ethical AI Design</div>
+        <div class="ethics-text">All predictions include confidence scores and explainability reports. Farmers retain full decision authority. No automated actions without explicit approval. Model bias is monitored quarterly.</div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /main-content -->
+
+<!-- ═══════════ SCRIPTS ═══════════ -->
+<script>
+// ──── TAB SWITCHING ────
+function switchTab(tabId) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + tabId).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ──── CHART DEFAULTS ────
+const chartDefaults = {
+  color: '#94a3b8',
+  gridColor: 'rgba(255,255,255,0.06)',
+};
+Chart.defaults.color = chartDefaults.color;
+
+// ──── YIELD LINE CHART ────
+(function(){
+  const ctx = document.getElementById('yieldChart').getContext('2d');
+  new Chart(ctx, {
+    type:'line',
+    data:{
+      labels:['Sep','Oct','Nov','Dec','Jan','Feb','Mar'],
+      datasets:[
+        { label:'AI Predicted', data:[65,70,72,74,78,82,85], borderColor:'#4ade80', backgroundColor:'rgba(74,222,128,0.08)', borderWidth:2.5, borderDash:[6,3], pointBackgroundColor:'#4ade80', pointRadius:4, fill:true, tension:0.3 },
+        { label:'Actual', data:[62,71,68,75,80,null,null], borderColor:'#22c55e', backgroundColor:'transparent', borderWidth:2.5, pointBackgroundColor:'#22c55e', pointRadius:4, tension:0.3 },
+        { label:'Last Year', data:[55,60,58,63,68,70,72], borderColor:'#475569', backgroundColor:'transparent', borderWidth:1.5, borderDash:[2,4], pointRadius:0, tension:0.3 },
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{mode:'index', intersect:false},
+      plugins:{ legend:{ labels:{ color:'#94a3b8', font:{size:12}, boxWidth:24 } } },
+      scales:{
+        x:{ grid:{color:chartDefaults.gridColor}, ticks:{color:'#64748b',font:{size:12}} },
+        y:{ grid:{color:chartDefaults.gridColor}, ticks:{color:'#64748b',font:{size:12}}, min:40, max:100 }
+      }
+    }
+  });
+})();
+
+// ──── SOIL RADAR ────
+(function(){
+  const ctx = document.getElementById('soilRadar').getContext('2d');
+  new Chart(ctx, {
+    type:'radar',
+    data:{
+      labels:['Soil pH','Nitrogen','Phosphorus','Moisture','Organic','Potassium'],
+      datasets:[
+        { label:'Current', data:[72,68,60,75,63,58], borderColor:'#3b82f6', backgroundColor:'rgba(59,130,246,0.15)', borderWidth:2, pointBackgroundColor:'#3b82f6' },
+        { label:'Benchmark', data:[60,65,55,70,58,62], borderColor:'#22c55e', backgroundColor:'rgba(34,197,94,0.07)', borderWidth:1.5, borderDash:[4,3], pointBackgroundColor:'#22c55e' },
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ labels:{ color:'#94a3b8', font:{size:12} } } },
+      scales:{
+        r:{
+          grid:{color:'rgba(255,255,255,0.08)'},
+          ticks:{color:'#475569', font:{size:10}, backdropColor:'transparent'},
+          pointLabels:{color:'#94a3b8', font:{size:12}},
+          min:0, max:100
+        }
+      }
+    }
+  });
+})();
+
+// ──── CROP BAR CHART ────
+(function(){
+  const ctx = document.getElementById('cropBar').getContext('2d');
+  new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels:['Wheat','Rice','Maize','Pulses','Sugarcane'],
+      datasets:[
+        { label:'Current Yield', data:[82,76,90,65,88], backgroundColor:'#22c55e', borderRadius:6, barThickness:28 },
+        { label:'AI Optimal', data:[88,85,92,75,90], backgroundColor:'rgba(74,222,128,0.25)', borderRadius:6, barThickness:28 },
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ labels:{ color:'#94a3b8', font:{size:12}, boxWidth:24 } } },
+      scales:{
+        x:{ grid:{display:false}, ticks:{color:'#64748b',font:{size:12}} },
+        y:{ grid:{color:chartDefaults.gridColor}, ticks:{color:'#64748b',font:{size:12}}, min:0, max:100 }
+      }
+    }
+  });
+})();
+
+// ──── SOIL REGION CARDS ────
+const soilData = [
+  { region:'North Zone', pH:7.2, N:68, P:55, moisture:72, organic:61 },
+  { region:'South Zone', pH:6.8, N:74, P:62, moisture:65, organic:58 },
+  { region:'East Zone',  pH:7.5, N:59, P:71, moisture:68, organic:72 },
+  { region:'West Zone',  pH:6.5, N:82, P:48, moisture:78, organic:65 },
+];
+
+function renderRegions(filter) {
+  const list = document.getElementById('regionList');
+  list.innerHTML = '';
+  soilData.filter(d => filter === 'All' || d.region === filter).forEach(d => {
+    const phColor = d.pH > 7 ? '#fbbf24' : '#4ade80';
+    list.innerHTML += `
+      <div class="region-card">
+        <div class="region-header">
+          <span class="name">${d.region}</span>
+          <span class="ph" style="color:${phColor};">pH ${d.pH}</span>
+        </div>
+        <div class="nutrient-row">
+          <div class="nutrient"><div class="n-val" style="color:#4ade80;">${d.N}</div><div class="n-label">N</div></div>
+          <div class="nutrient"><div class="n-val" style="color:#60a5fa;">${d.P}</div><div class="n-label">P</div></div>
+          <div class="nutrient"><div class="n-val" style="color:#818cf8;">${d.moisture}</div><div class="n-label">💧</div></div>
+          <div class="nutrient"><div class="n-val" style="color:#a3e635;">${d.organic}</div><div class="n-label">🌿</div></div>
+        </div>
+      </div>`;
+  });
+}
+renderRegions('All');
+
+function filterSoil(zone, btn) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderRegions(zone);
+}
+
+// ──── ALERTS ────
+const alerts = [
+  { icon:'⚠️', title:'Moisture Drop Predicted', desc:'North Zone moisture likely to drop 12% in next 48 hours. Irrigation recommended.', time:'2 min ago', color:'#f59e0b' },
+  { icon:'🔴', title:'Pest Risk: High', desc:'ML model detects elevated aphid activity risk in South Zone based on temperature patterns.', time:'18 min ago', color:'#ef4444' },
+  { icon:'✅', title:'Yield Target On Track', desc:'East Zone wheat yield prediction (85%) exceeds last year by 18%. No action needed.', time:'1 hr ago', color:'#22c55e' },
+  { icon:'ℹ️', title:'Fertilizer Schedule Update', desc:'AI recommends nitrogen application for West Zone within 3 days for optimal absorption.', time:'3 hrs ago', color:'#3b82f6' },
+];
+
+(function(){
+  const list = document.getElementById('alertList');
+  alerts.forEach(a => {
+    list.innerHTML += `
+      <div class="alert-card" style="border:1px solid ${a.color}25;">
+        <div class="alert-icon" style="background:${a.color}15;">${a.icon}</div>
+        <div style="flex:1;">
+          <div class="alert-header">
+            <span class="alert-title">${a.title}</span>
+            <span class="alert-time">${a.time}</span>
+          </div>
+          <div class="alert-desc">${a.desc}</div>
+          <div class="alert-actions">
+            <button class="alert-btn-primary" style="background:${a.color};">Take Action</button>
+            <button class="alert-btn-secondary">Dismiss</button>
+          </div>
+        </div>
+      </div>`;
+  });
+})();
+
+// ──── AI CHATBOT ────
+const aiResponses = {
+  yield: "Based on current soil moisture (72%), temperature trends, and historical patterns, I predict wheat yield will reach 85 tonnes/hectare by March. Key risk: moisture drop in North Zone. Recommend irrigation boost of 15% within 48 hours.",
+  pest: "Pest risk analysis complete. South Zone shows elevated aphid indicators: temperature spike + humidity pattern match historical outbreak data (confidence: 78%). Recommend immediate preventive spray application. Monitor for 7 days post-application.",
+  soil: "Soil health composite score: 71/100. Primary concern: phosphorus depletion in West Zone (48 vs optimal 65). Nitrogen levels are strong across all zones. Recommend targeted phosphorus supplementation and organic compost application within 2 weeks.",
+};
+
+function askAI(key) {
+  const resp = document.getElementById('aiResponse');
+  const think = document.getElementById('aiThinking');
+  resp.classList.remove('visible');
+  think.classList.add('visible');
+  setTimeout(() => {
+    think.classList.remove('visible');
+    document.getElementById('aiText').textContent = aiResponses[key];
+    resp.classList.add('visible');
+  }, 1900);
+}
+
+// ──── LIVE TIMER ────
+(function(){
+  let secs = 0;
+  setInterval(() => {
+    secs++;
+    const m = Math.floor(secs/60), s = secs%60;
+    document.getElementById('lastUpdated').textContent = `Last updated: ${m}m ${s}s ago`;
+  }, 1000);
+})();
+</script>
+</body>
+</html>
